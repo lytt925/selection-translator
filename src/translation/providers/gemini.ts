@@ -1,7 +1,7 @@
 import {TranslationError, requireSetting} from "../errors";
 import {requestJson} from "../http";
 import type {ProviderModelInfo, TranslationProviderAdapter} from "../types";
-import {assertNotTruncated, createUserPrompt, getMaxOutputTokens, getProviderConfig, getSystemPrompt} from "./shared";
+import {assertNotTruncated, createUserPrompt, getImageSystemPrompt, getMaxOutputTokens, getProviderConfig, getSystemPrompt} from "./shared";
 
 interface GeminiResponse {
 	candidates?: Array<{
@@ -45,6 +45,42 @@ export function createGeminiAdapter(): TranslationProviderAdapter {
 				body: JSON.stringify({
 					systemInstruction: {parts: [{text: getSystemPrompt(request)}]},
 					contents: [{role: "user", parts: [{text: createUserPrompt(request)}]}],
+					generationConfig: {
+						temperature: config.temperature,
+						...(maxOutputTokens ? {maxOutputTokens} : {}),
+					},
+				}),
+			});
+			assertNotTruncated("Gemini", result.candidates?.[0]?.finishReason);
+			const text = result.candidates?.[0]?.content?.parts?.map(part => part.text ?? "").join("").trim() ?? "";
+			if (!text) {
+				throw new TranslationError("Gemini returned an empty translation.");
+			}
+			return {text, provider: "gemini", sourceLanguage: request.sourceLanguage, targetLanguage: request.targetLanguage, raw: result};
+		},
+		async translateImage(request) {
+			const config = getProviderConfig(request);
+			const apiKey = requireSetting(config.apiKey, "Gemini API key");
+			const baseUrl = requireSetting(config.baseUrl, "Gemini base URL").replace(/\/+$/, "");
+			const model = requireSetting(config.model, "Gemini model");
+			const maxOutputTokens = getMaxOutputTokens(config);
+			const result = await requestJson<GeminiResponse>({
+				url: `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
+				method: "POST",
+				timeoutMs: request.settings.requestTimeout,
+				headers: {
+					"Content-Type": "application/json",
+					"x-goog-api-key": apiKey,
+				},
+				body: JSON.stringify({
+					systemInstruction: {parts: [{text: getImageSystemPrompt(request)}]},
+					contents: [{
+						role: "user",
+						parts: [
+							{inlineData: {mimeType: request.image.mimeType, data: request.image.base64}},
+							{text: createUserPrompt(request)},
+						],
+					}],
 					generationConfig: {
 						temperature: config.temperature,
 						...(maxOutputTokens ? {maxOutputTokens} : {}),

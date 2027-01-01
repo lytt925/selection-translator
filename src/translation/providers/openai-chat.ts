@@ -1,7 +1,7 @@
 import {TranslationError, requireSetting} from "../errors";
 import {requestJson} from "../http";
 import type {ProviderModelInfo, TranslationProviderAdapter, TranslationProviderId} from "../types";
-import {ChatCompletionResponse, assertNotTruncated, createUserPrompt, getMaxOutputTokens, getProviderConfig, getSystemPrompt} from "./shared";
+import {ChatCompletionResponse, assertNotTruncated, createUserPrompt, getImageSystemPrompt, getMaxOutputTokens, getProviderConfig, getSystemPrompt} from "./shared";
 
 interface OpenAIModelsResponse {
 	data?: Array<{
@@ -56,6 +56,43 @@ export function createOpenAIChatAdapter(id: TranslationProviderId, label: string
 				targetLanguage: request.targetLanguage,
 				raw: result,
 			};
+		},
+		async translateImage(request) {
+			const config = getProviderConfig(request);
+			const apiKey = requireSetting(config.apiKey, `${label} API key`);
+			const baseUrl = requireSetting(config.baseUrl, `${label} base URL`).replace(/\/+$/, "");
+			const model = requireSetting(config.model, `${label} model`);
+			const maxOutputTokens = getMaxOutputTokens(config);
+			const result = await requestJson<ChatCompletionResponse>({
+				url: `${baseUrl}/chat/completions`,
+				method: "POST",
+				timeoutMs: request.settings.requestTimeout,
+				headers: {
+					"Authorization": `Bearer ${apiKey}`,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					model,
+					temperature: config.temperature,
+					messages: [
+						{role: "system", content: getImageSystemPrompt(request)},
+						{
+							role: "user",
+							content: [
+								{type: "image_url", image_url: {url: `data:${request.image.mimeType};base64,${request.image.base64}`}},
+								{type: "text", text: createUserPrompt(request)},
+							],
+						},
+					],
+					...(maxOutputTokens ? {max_tokens: maxOutputTokens} : {}),
+				}),
+			});
+			assertNotTruncated(label, result.choices?.[0]?.finish_reason);
+			const text = result.choices?.[0]?.message?.content?.trim() ?? "";
+			if (!text) {
+				throw new TranslationError(`${label} returned an empty translation.`);
+			}
+			return {text, provider: id, sourceLanguage: request.sourceLanguage, targetLanguage: request.targetLanguage, raw: result};
 		},
 		testConnection(config) {
 			requireSetting(config.apiKey, `${label} API key`);

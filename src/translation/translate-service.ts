@@ -1,16 +1,23 @@
+import {t} from "../i18n";
 import type TranslationPlugin from "../main";
 import {TranslationError} from "./errors";
 import {isFatalQueueError} from "./request-queue-service";
 import {getCurrentProviderConfig} from "./provider-config";
 import type {PromptService} from "./prompt-service";
 import {getAdapter} from "./providers";
-import type {ProviderModelInfo, TranslateRequest, TranslateResult} from "./types";
+import {sha256Hex} from "./hash";
+import type {ProviderModelInfo, TranslateImageRequest, TranslateRequest, TranslateResult} from "./types";
 import type {TranslateWithCacheOptions} from "./cache";
 
 export interface TranslateService {
 	/** Raw provider call. It does not use the translation cache or request queue. */
 	translate(request: TranslateRequest): Promise<TranslateResult>;
 	translateWithCache(request: TranslateRequest, options?: TranslateWithCacheOptions): Promise<TranslateResult>;
+	/**
+	 * Same as translateWithCache, but the source is an image read by a
+	 * multimodal model (no OCR). Shares the cache, queue, and metrics.
+	 */
+	translateImageWithCache(request: TranslateImageRequest, options?: TranslateWithCacheOptions): Promise<TranslateResult>;
 	testProvider(): Promise<void>;
 	listModels(): Promise<ProviderModelInfo[]>;
 }
@@ -78,6 +85,62 @@ export class DefaultTranslateService implements TranslateService {
 			this.plugin.translationCache.put(key, result.text);
 			return result;
 		}, this.getQueueTaskOptions(preparedRequest));
+	}
+
+	async translateImageWithCache(request: TranslateImageRequest, options: TranslateWithCacheOptions = {}): Promise<TranslateResult> {
+		const adapter = getAdapter(request.settings.currentProvider);
+		const translateImage = adapter.translateImage?.bind(adapter);
+		if (!translateImage) {
+			throw new TranslationError(t(this.plugin, "error.imageInputUnsupported", {provider: adapter.label}));
+		}
+
+		const prepared = this.withProviderConfig(this.withBuiltPrompt(request));
+		this.updateQueueOptions(prepared);
+		const cacheEnabled = this.plugin.settings.enableCache;
+		const imageHash = await sha256Hex(prepared.image.base64);
+		const key = await this.plugin.translationCache.makeKey({...prepared, text: `image:${imageHash}`}, {...options, cacheScope: "image"});
+		const hit = (text: string): TranslateResult => {
+			this.plugin.translationMetrics.recordCacheHit();
+			options.onCacheHit?.();
+			return {text, provider: prepared.settings.currentProvider, sourceLanguage: prepared.sourceLanguage, targetLanguage: prepared.targetLanguage};
+		};
+
+		if (cacheEnabled) {
+			if (options.bypassCache) {
+				this.plugin.translationCache.delete(key);
+			} else {
+				const cached = this.plugin.translationCache.get(key);
+				if (cached !== null) {
+					return hit(cached);
+				}
+			}
+		}
+
+		const queueKey = options.bypassCache ? `${key}:refresh:${Date.now()}` : key;
+		return this.plugin.requestQueueService.enqueue(queueKey, async () => {
+			if (cacheEnabled && !options.bypassCache) {
+				const cached = this.plugin.translationCache.get(key);
+				if (cached !== null) {
+					return hit(cached);
+				}
+			}
+			if (cacheEnabled) {
+				this.plugin.translationMetrics.recordCacheMiss();
+				options.onCacheMiss?.();
+			}
+			this.plugin.translationMetrics.recordRequestStart();
+			try {
+				const result = await translateImage(prepared);
+				this.plugin.translationMetrics.recordSuccess(result);
+				if (cacheEnabled) {
+					this.plugin.translationCache.put(key, result.text);
+				}
+				return result;
+			} catch (error) {
+				this.plugin.translationMetrics.recordFailure();
+				throw error;
+			}
+		}, this.getQueueTaskOptions(prepared));
 	}
 
 	async testProvider(): Promise<void> {
@@ -161,7 +224,7 @@ export class DefaultTranslateService implements TranslateService {
 		].join("\u001f");
 	}
 
-	private withProviderConfig(request: TranslateRequest): TranslateRequest {
+	private withProviderConfig<T extends TranslateRequest>(request: T): T {
 		if (request.providerConfig) {
 			return request;
 		}
@@ -171,7 +234,7 @@ export class DefaultTranslateService implements TranslateService {
 		};
 	}
 
-	private withBuiltPrompt(request: TranslateRequest): TranslateRequest {
+	private withBuiltPrompt<T extends TranslateRequest>(request: T): T {
 		if (request.builtPrompt) {
 			return request;
 		}

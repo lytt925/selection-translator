@@ -42,6 +42,21 @@ export interface TranslateRequest {
 	builtPrompt?: BuiltTranslationPrompt;
 }
 
+export interface TranslateImageInput {
+	/** Base64 payload without the `data:` prefix. */
+	base64: string;
+	mimeType: string;
+}
+
+/**
+ * Same as a text request (prompt profile, languages, provider config), but the
+ * text to translate is read by a multimodal model from `image` instead.
+ * `text` is only a stand-in for the prompt's `{{input}}` placeholder.
+ */
+export interface TranslateImageRequest extends TranslateRequest {
+	image: TranslateImageInput;
+}
+
 export interface TranslateResult {
 	text: string;
 	provider: TranslationProviderId;
@@ -61,6 +76,8 @@ export interface TranslationProviderAdapter {
 	label: string;
 	kind: TranslationProviderKind;
 	translate(request: TranslateRequest): Promise<TranslateResult>;
+	/** Only implemented by providers whose models accept image input. */
+	translateImage?(request: TranslateImageRequest): Promise<TranslateResult>;
 	testConnection(config: TranslationProviderConfig, settings: TranslationPluginSettings): void | Promise<void>;
 	listModels?(config: TranslationProviderConfig, settings: TranslationPluginSettings): Promise<ProviderModelInfo[]>;
 }

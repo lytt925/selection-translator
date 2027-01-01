@@ -24,3 +24,34 @@ export interface PdfPlusMenuEventData {
 	/** The annotation under the cursor, if the menu was opened on one. */
 	annot?: unknown;
 }
+
+/**
+ * The few PDF++ / Obsidian PDF viewer internals the rectangle translation
+ * touches. All access is optional-chained and falls back to cropping the
+ * on-screen canvas, so a PDF++ or Obsidian change degrades quality, not
+ * functionality.
+ */
+export interface PdfPageViewLike {
+	pdfPage?: unknown;
+	/** Page-div-relative CSS px (y down) -> PDF user-space point. */
+	getPagePoint(x: number, y: number): number[];
+}
+
+export interface PdfViewLike {
+	viewer?: {child?: {getPage?(pageNumber: number): PdfPageViewLike | undefined}};
+}
+
+export interface PdfPlusLibLike {
+	pdfPageToImageDataUrl(page: unknown, options: {
+		type?: string;
+		encoderOptions?: number;
+		resolution?: number;
+		cropRect?: number[];
+	}): Promise<string>;
+}
+
+declare global {
+	interface Window {
+		pdfjsLib?: {Util?: {normalizeRect?: (rect: number[]) => number[]}};
+	}
+}

@@ -3,6 +3,7 @@ import {t} from "../i18n";
 import TranslationPlugin from "../main";
 import {openBilingualVirtualView} from "../side-by-side/bilingual-virtual-view";
 import {toggleImmersiveTranslation} from "../actions/toggle-immersive-translation";
+import {translatePdfRect} from "../actions/translate-pdf-rect";
 import {translateCurrentFile} from "../actions/translate-current-file";
 import {translateCurrentParagraph} from "../actions/translate-current-paragraph";
 import {getActiveMarkdownView, translateSelection} from "../actions/translate-selection";
@@ -48,6 +49,13 @@ export function registerTranslationRibbon(plugin: TranslationPlugin) {
 				}
 
 				void translateCurrentParagraph(plugin, markdownView.editor);
+			}));
+
+		menu.addItem(item => item
+			.setTitle(t(plugin, "command.translatePdfRect"))
+			.setIcon("box-select")
+			.onClick(() => {
+				void translatePdfRect(plugin);
 			}));
 
 		menu.addItem(item => item

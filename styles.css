@@ -945,3 +945,32 @@
 		border-top: 1px solid var(--background-modifier-border);
 	}
 }
+
+.selection-translator-rect-mode,
+.selection-translator-rect-mode .page,
+.selection-translator-rect-mode .textLayer {
+	cursor: crosshair;
+}
+
+.selection-translator-rect-mode .textLayer {
+	user-select: none;
+}
+
+.selection-translator-select-box {
+	position: absolute;
+	z-index: 10;
+	pointer-events: none;
+	box-sizing: border-box;
+	border: 2px dashed var(--interactive-accent);
+	background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
+.selection-translator-panel-image {
+	display: block;
+	max-width: 100%;
+	max-height: 240px;
+	object-fit: contain;
+	object-position: left top;
+	border-radius: var(--radius-s);
+	background: #fff;
+}

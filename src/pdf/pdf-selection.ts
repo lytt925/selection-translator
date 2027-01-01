@@ -1,4 +1,4 @@
-import {Notice} from "obsidian";
+import {Notice, WorkspaceLeaf} from "obsidian";
 import {getActiveMarkdownView} from "../actions/translate-selection";
 import {t} from "../i18n";
 import TranslationPlugin from "../main";
@@ -12,6 +12,19 @@ const PDF_VIEW_TYPE = "pdf";
  */
 export function isActivePdfView(plugin: TranslationPlugin): boolean {
 	return getActiveViewType(plugin) === PDF_VIEW_TYPE;
+}
+
+/**
+ * The PDF leaf to work on. Prefers the most recent main-area leaf (the one the
+ * user was just looking at); falls back to any open PDF.
+ */
+export function findPdfLeaf(plugin: TranslationPlugin): WorkspaceLeaf | null {
+	const {workspace} = plugin.app;
+	const recent = workspace.getMostRecentLeaf();
+	if (recent?.view.getViewType() === PDF_VIEW_TYPE) {
+		return recent;
+	}
+	return workspace.getLeavesOfType(PDF_VIEW_TYPE)[0] ?? null;
 }
 
 function getActiveViewType(plugin: TranslationPlugin): string | null {

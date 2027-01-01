@@ -1,6 +1,7 @@
 import {Menu} from "obsidian";
 import {t} from "../i18n";
 import TranslationPlugin from "../main";
+import {translatePdfRect} from "../actions/translate-pdf-rect";
 import {translatePdfSelection} from "../pdf/pdf-selection";
 import type {PdfPlusMenuEventData} from "../pdf/pdf-plus-types";
 
@@ -16,6 +17,15 @@ import type {PdfPlusMenuEventData} from "../pdf/pdf-plus-types";
 export function registerPdfContextMenu(plugin: TranslationPlugin): void {
 	plugin.registerEvent(
 		plugin.app.workspace.on("pdf-menu", (menu: Menu, data: PdfPlusMenuEventData) => {
+			menu.addItem(item => {
+				item
+					.setTitle(t(plugin, "command.translatePdfRect"))
+					.setIcon("box-select")
+					.onClick(() => {
+						void translatePdfRect(plugin);
+					});
+			});
+
 			const selection = data.selection?.trim();
 			if (!selection) {
 				return;

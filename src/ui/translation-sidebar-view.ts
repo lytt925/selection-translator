@@ -9,6 +9,8 @@ export interface SidebarTranslationOptions {
 	sourceText: string;
 	translatedText: string;
 	showSourceText: boolean;
+	/** When set, the "original" is this image (data URL) rather than `sourceText`. */
+	sourceImageUrl?: string;
 }
 
 /**
@@ -62,7 +64,7 @@ export class TranslationSidebarView extends ItemView {
 		this.bodyEl.empty();
 
 		if (options.showSourceText) {
-			this.createSection(t(this.plugin, "panel.original"), options.sourceText);
+			this.createSection(t(this.plugin, "panel.original"), options.sourceText, options.sourceImageUrl);
 		}
 
 		this.createTranslationSection(options.translatedText);
@@ -76,10 +78,15 @@ export class TranslationSidebarView extends ItemView {
 		});
 	}
 
-	private createSection(label: string, text: string): void {
+	private createSection(label: string, text: string, imageUrl?: string): void {
 		const sectionEl = this.bodyEl.createDiv({cls: "selection-translator-panel-section"});
 		const headerEl = sectionEl.createDiv({cls: "selection-translator-panel-section-header"});
 		headerEl.createDiv({cls: "selection-translator-panel-label", text: label});
+		if (imageUrl) {
+			sectionEl.createEl("img", {cls: "selection-translator-panel-image", attr: {src: imageUrl, alt: label}});
+			return;
+		}
+
 		sectionEl.createDiv({cls: "selection-translator-panel-text", text});
 	}
 

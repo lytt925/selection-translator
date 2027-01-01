@@ -8,6 +8,7 @@ import {registerTranslationRibbon} from "./triggers/ribbon";
 import {DefaultDocumentTranslationService, DocumentTranslationService} from "./document/document-translation-service";
 import {ImmersiveTranslationManager} from "./immersive/manager";
 import {BILINGUAL_VIRTUAL_VIEW_TYPE, BilingualVirtualView} from "./side-by-side/bilingual-virtual-view";
+import {cancelPdfRectSelection} from "./pdf/pdf-rect-selection";
 import {closeQuickTranslationPanel} from "./ui/quick-translation-panel";
 import {TaskLogManager} from "./ui/task-log-panel";
 import {closeTranslationPanel, rememberTranslationPointerPosition} from "./ui/translation-panel";
@@ -73,6 +74,7 @@ export default class TranslationPlugin extends Plugin {
 		this.taskLogManager?.close();
 		closeTranslationPanel();
 		closeQuickTranslationPanel();
+		cancelPdfRectSelection();
 	}
 
 	async loadSettings() {

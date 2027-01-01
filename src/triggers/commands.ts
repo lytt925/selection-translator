@@ -4,6 +4,7 @@ import {toggleImmersiveTranslation} from "../actions/toggle-immersive-translatio
 import {translateCurrentFile} from "../actions/translate-current-file";
 import {translateCurrentParagraph, translateCurrentParagraphAndInsertBelow} from "../actions/translate-current-paragraph";
 import {getActiveMarkdownView, translateSelection} from "../actions/translate-selection";
+import {translatePdfRect} from "../actions/translate-pdf-rect";
 import {getActivePdfSelection, getSelectionAcrossViews, isActivePdfView, translatePdfSelection} from "../pdf/pdf-selection";
 import {showQuickTranslationPanel} from "../ui/quick-translation-panel";
 import {t} from "../i18n";
@@ -32,6 +33,14 @@ export function registerTranslationCommands(plugin: TranslationPlugin) {
 			}
 
 			return false;
+		},
+	});
+
+	plugin.addCommand({
+		id: "translate-pdf-rectangle",
+		name: t(plugin, "command.translatePdfRect"),
+		callback: () => {
+			void translatePdfRect(plugin);
 		},
 	});
 
