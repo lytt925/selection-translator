@@ -120,7 +120,10 @@ export function renderTranslatedMarkdown(
 export function restoreProtectedTokens(text: string, tokens: ProtectedToken[]): string {
 	let restored = text;
 	for (const token of tokens) {
-		restored = restored.split(token.token).join(token.value);
+		// Models sometimes wrap a placeholder in backticks themselves; absorb
+		// them so inline code doesn't end up double-quoted.
+		const pattern = new RegExp(token.value.startsWith("`") ? `\`*${token.token}\`*` : token.token, "g");
+		restored = restored.replace(pattern, () => token.value);
 	}
 	return restored;
 }

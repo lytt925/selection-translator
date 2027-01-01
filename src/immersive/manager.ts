@@ -1,6 +1,7 @@
 import {MarkdownPostProcessorContext, MarkdownView, Notice, setIcon} from "obsidian";
 import {t} from "../i18n";
 import TranslationPlugin from "../main";
+import {restoreProtectedTokens} from "../markdown/markdown-ast";
 import type {TranslationPromptUseCase} from "../translation/prompts";
 import {collectRenderedTranslationBlocks} from "./block-collector";
 import {applyImmersiveStyle} from "./styles";
@@ -102,7 +103,7 @@ export class ImmersiveTranslationManager {
 		});
 		this.consecutiveFailureCount = 0;
 		this.translationPaused = false;
-		return result.text;
+		return restoreProtectedTokens(result.text, block.protectedTokens ?? []);
 	}
 
 	private async processMarkdown(el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<void> {
@@ -151,9 +152,14 @@ export class ImmersiveTranslationManager {
 		wrapperEl.removeClass("selection-translator-immersive-loading");
 		applyImmersiveStyle(wrapperEl, this.plugin.settings);
 
-		wrapperEl.createSpan({
-			cls: "selection-translator-immersive-text",
-			text: translatedText,
+		const textEl = wrapperEl.createSpan({cls: "selection-translator-immersive-text"});
+		// Odd-indexed parts are the contents of `inline code` spans.
+		translatedText.split(/`([^`\n]+)`/).forEach((part, index) => {
+			if (index % 2 === 1) {
+				textEl.createEl("code", {text: part});
+			} else if (part) {
+				textEl.appendText(part);
+			}
 		});
 		this.renderToolbar(target, wrapperEl, translatedText);
 

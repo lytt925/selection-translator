@@ -53,7 +53,13 @@ function collectAstMatchedBlocks(
 			continue;
 		}
 
-		const sourceText = getReadableBlockText(block.translationText);
+		// The immersive view shows plain text plus inline code, so images and
+		// HTML tags are dropped instead of being restored into the translation.
+		const codeTokens = block.protectedTokens.filter(token => token.value.startsWith("`"));
+		const text = block.protectedTokens
+			.filter(token => !codeTokens.includes(token))
+			.reduce((result, token) => result.replace(token.token, " "), block.translationText);
+		const sourceText = getReadableBlockText(text);
 		if (!sourceText) {
 			continue;
 		}
@@ -71,6 +77,7 @@ function collectAstMatchedBlocks(
 			block: {
 				id: `${sourcePath}:ast:${section.lineStart}:${block.id}`,
 				sourceText,
+				protectedTokens: codeTokens,
 				filePath: sourcePath,
 				headingPath: block.headingPath,
 				startLine: section.lineStart + countLinesBefore(section.text, block.from),
